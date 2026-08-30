@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบหลังบ้าน - แอดมินร้านพิมพ์งาน</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Kanit', sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+    .container { max-width: 1100px; margin: 0 auto; background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    h2 { color: #1c1e21; margin-top: 0; border-bottom: 2px solid #06C755; padding-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; font-size: 14px; }
+    th { background-color: #f8f9fa; color: #495057; }
+    select { padding: 6px 10px; border-radius: 6px; border: 1px solid #ccc; font-weight: bold; cursor: pointer; }
+    .status-pending { color: #856404; background: #fff3cd; }
+    .status-printing { color: #004085; background: #cce5ff; }
+    .status-completed { color: #155724; background: #d4edda; }
+    .status-cancelled { color: #721c24; background: #f8d7da; }
+    .pdf-link { color: #06C755; text-decoration: none; font-weight: bold; background: #e8f9ed; padding: 6px 12px; border-radius: 6px; display: inline-block; }
+    .pdf-link:hover { background: #d1f3db; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>🖨️ รายการคำสั่งพิมพ์ออนไลน์ (Admin Dashboard)</h2>
+  <div id="loading">⏳ กำลังโหลดรายการสั่งพิมพ์...</div>
+  
+  <table id="adminTable" style="display: none;">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>ลูกค้า</th>
+        <th>เบอร์โทร</th>
+        <th>รายละเอียดงานพิมพ์</th>
+        <th>ไฟล์เอกสาร</th>
+        <th>สถานะงาน</th>
+      </tr>
+    </thead>
+    <tbody id="ordersBody"></tbody>
+  </table>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://draoiczgmkhywyyakdgz.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRyYW9pY3pnbWtoeXd5eWFrZGd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2NDgzMTIsImV4cCI6MjEwMDIyNDMxMn0.i9bFmNlX08y8mRurD5E5ra_S2QvN97NkFpDd1uLbYts';
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  async function fetchAdminOrders() {
+    const { data, error } = await supabaseClient
+      .from('orders')
+      .select('*')
+      .order('id', { ascending: false });
+
+    if (error) {
+      console.error("Error fetching orders:", error);
+      alert("เกิดข้อผิดพลาดในการดึงข้อมูล: " + error.message);
+      return;
+    }
+
+    renderTable(data);
+  }
+
+  async function updateStatus(orderId, newStatus) {
+    const { error } = await supabaseClient
+      .from('orders')
+      .update({ status: newStatus })
+      .eq('id', orderId);
+
+    if (error) {
+      alert("❌ อัปเดตสถานะไม่สำเร็จ: " + error.message);
+    }
+  }
+
+  function renderTable(orders) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('adminTable').style.display = 'table';
+    const tbody = document.getElementById('ordersBody');
+
+    if (!orders || orders.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">ยังไม่มีรายการสั่งพิมพ์เข้ามา</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = orders.map(order => `
+      <tr>
+        <td><strong>#${order.id}</strong></td>
+        <td>${order.customer_name || 'ไม่ระบุ'}<br><small style="color:#888;">${order.created_at ? new Date(order.created_at).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'}) : ''}</small></td>
+        <td>${order.phone || '-'}</td>
+        <td>
+          ${order.paper_size || 'A4'} | ${order.color_mode || 'ขาวดำ'} | ${order.page_type || 'หน้าเดียว'}<br>
+          <small style="color:#666;">การเข้าเล่ม: ${order.binding_type || 'ไม่เข้าเล่ม'} (${order.quantity || 1} ชุด)</small>
+        </td>
+        <td>
+          ${order.file_url ? `<a href="${order.file_url}" target="_blank" class="pdf-link">📄 เปิดไฟล์ PDF</a>` : '<span style="color:#ccc;">ไม่มีไฟล์</span>'}
+        </td>
+        <td>
+          <select onchange="updateStatus(${order.id}, this.value)" class="status-${order.status || 'pending'}">
+            <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>⏳ รับคำสั่งพิมพ์</option>
+            <option value="printing" ${order.status === 'printing' ? 'selected' : ''}>🖨️ กำลังพิมพ์</option>
+            <option value="completed" ${order.status === 'completed' ? 'selected' : ''}>✅ พิมพ์เสร็จแล้ว</option>
+            <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>❌ ยกเลิก</option>
+          </select>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  // อัปเดตข้อมูลอัตโนมัติเมื่อมีออเดอร์ใหม่เข้ามา
+  supabaseClient
+    .channel('admin-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+      fetchAdminOrders();
+    })
+    .subscribe();
+
+  fetchAdminOrders();
+</script>
+
+</body>
+</html>

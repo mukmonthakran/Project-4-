@@ -7,7 +7,7 @@
     <!-- นำเข้า SDK -->
     <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         body { font-family: 'Kanit', sans-serif; padding: 20px; background-color: #f5f5f5; color: #333; }
         .container { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 500px; margin: 0 auto; }
@@ -25,6 +25,90 @@
         button:hover { background-color: #05b34c; }
         button:disabled { background-color: #ccc; cursor: not-allowed; }
         #status { margin-top: 15px; font-weight: bold; text-align: center; font-size: 14px; word-break: break-all; }
+        
+        /* สไตล์ปุ่มเลือกไฟล์ */
+        .file-upload-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            padding: 5px 10px;
+        }
+        .btn-choose-file {
+            background-color: #e2e8f0;
+            color: #333;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .file-name-text {
+            font-size: 13px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        /* สไตล์ข้อความแจ้งเตือนเรื่องสเปกงาน */
+        .spec-notice {
+            color: #d9534f;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        /* สไตล์รายการไฟล์ที่เลือก */
+        .file-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+        .file-item {
+            display: flex; align-items: center; gap: 8px;
+            background: #f8f9fa; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px;
+        }
+        .file-item-info { flex: 1; min-width: 0; }
+        .file-item-name { font-size: 13px; color: #333; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .file-item-meta { font-size: 12px; color: #666; margin-top: 2px; }
+        .file-remove-btn {
+            width: auto; padding: 4px 10px; background-color: #fee2e2; color: #b91c1c;
+            border-radius: 4px; font-size: 12px; font-weight: bold; flex-shrink: 0;
+        }
+        .file-remove-btn:hover { background-color: #fecaca; }
+        .file-list-title { font-size: 13px; font-weight: bold; color: #166534; margin-top: 10px; }
+
+        /* สไตล์กล่องสรุปราคาประเมิน */
+        .price-summary-box {
+            background-color: #f0fdf4;
+            border: 1.5px solid #bbf7d0;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .price-summary-label {
+            font-weight: bold;
+            color: #166534;
+            font-size: 15px;
+        }
+        .price-summary-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #15803d;
+        }
+
+        /* สไตล์ข้อความแจ้งเตือนชำระเงิน */
+        .payment-notice {
+            color: #d9534f;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -48,30 +132,44 @@
             <input type="tel" id="phone" required placeholder="เช่น 089xxxxxxx">
         </div>
 
+        <!-- ข้อความแจ้งเตือนเรื่องสเปกงาน -->
+        <div class="spec-notice">
+            *ส่งได้หลายไฟล์ แต่ทุกไฟล์จะพิมพ์สเปกงานเดียวกัน<br>
+            ถ้าต้องการสเปกงานต่างกัน ให้ส่งคำสั่งพิมพ์แยกใหม่ค่ะ*
+        </div>
+
         <div class="form-group">
-            <label for="pdfFile">อัปโหลดไฟล์เอกสาร (เฉพาะ PDF)</label>
-            <input type="file" id="pdfFile" accept=".pdf" required>
+            <label for="pdfFile">อัปโหลดไฟล์เอกสาร (เฉพาะ PDF - เลือกได้หลายไฟล์)</label>
+            <div class="file-upload-box">
+                <button type="button" class="btn-choose-file" onclick="document.getElementById('pdfFile').click()">เลือกไฟล์</button>
+                <span class="file-name-text" id="fileNameDisplay">ไม่ได้เลือกไฟล์</span>
+                <input type="file" id="pdfFile" accept=".pdf" multiple required style="display: none;" onchange="handleFileSelect(this)">
+            </div>
+            <div id="fileListTitle" class="file-list-title" style="display: none;"></div>
+            <div id="fileList" class="file-list"></div>
         </div>
 
         <div class="form-group">
             <label for="printMode">โหมดสี</label>
-            <select id="printMode">
-                <option value="ขาวดำ">ขาวดำ</option>
-                <option value="สี">สี</option>
+            <select id="printMode" onchange="calculatePrice()">
+                <option value="ขาวดำ">ขาวดำ (เริ่มต้น 1 บาท/หน้า)</option>
+                <option value="สี">สี (เริ่มต้น 5 บาท/หน้า)</option>
             </select>
         </div>
 
         <div class="form-group">
-            <label for="paperSize">ขนาดกระดาษ</label>
-            <select id="paperSize">
-                <option value="A4">A4</option>
-                <option value="A3">A3</option>
+            <label for="paperSize">ขนาดและชนิดกระดาษ</label>
+            <select id="paperSize" onchange="calculatePrice()">
+                <option value="A4 แบบมัน">A4 แบบมัน</option>
+                <option value="A4 แบบด้าน">A4 แบบด้าน</option>
+                <option value="A3 แบบมัน">A3 แบบมัน</option>
+                <option value="A3 แบบด้าน">A3 แบบด้าน</option>
             </select>
         </div>
 
         <div class="form-group">
             <label for="pageType">รูปแบบหน้า</label>
-            <select id="pageType">
+            <select id="pageType" onchange="calculatePrice()">
                 <option value="หน้าเดียว">หน้าเดียว</option>
                 <option value="สองหน้า">สองหน้า</option>
             </select>
@@ -79,16 +177,28 @@
 
         <div class="form-group">
             <label for="quantity">จำนวนชุด</label>
-            <input type="number" id="quantity" value="1" min="1" required>
+            <input type="number" id="quantity" value="1" min="1" required oninput="calculatePrice()">
         </div>
 
         <div class="form-group">
             <label for="bindingType">รูปแบบการเข้าเล่ม</label>
-            <select id="bindingType">
-                <option value="ไม่เข้าเล่ม (แม็กมุม)">ไม่เข้าเล่ม (แม็กมุม)</option>
-                <option value="เข้าเล่มกระดูกงู">เข้าเล่มกระดูกงู</option>
-                <option value="เข้าเล่มสันกาว">เข้าเล่มสันกาว</option>
+            <select id="bindingType" onchange="calculatePrice()">
+                <option value="ไม่เข้าเล่ม (แม็กมุม)">ไม่เข้าเล่ม (แม็กมุม - ฟรี)</option>
+                <option value="เข้าเล่มแมคแลคซีน">เข้าเล่มแล็คซีน (15 บาท)</option>
+                <option value="เข้าเล่มกระดูกงู">เข้าเล่มกระดูกงู (25 บาท)</option>
+                <option value="เข้าเล่มสันกาว">เข้าเล่มสันกาว (50 บาท)</option>
             </select>
+        </div>
+
+        <!-- กล่องแสดงราคาประเมิน Realtime -->
+        <div class="price-summary-box">
+            <span class="price-summary-label">💰 ราคาประเมินรวม:</span>
+            <span class="price-summary-value" id="totalPriceDisplay">0 บาท</span>
+        </div>
+
+        <!-- ข้อความแจ้งเตือนการชำระเงินหน้าร้าน -->
+        <div class="payment-notice">
+- ชำระเงินที่หน้าร้านเท่านั้น *
         </div>
 
         <button type="submit" id="submitBtn">🚀 ส่งคำสั่งพิมพ์</button>
@@ -106,12 +216,13 @@
 
     let lineUserId = '';
     let lineDisplayName = '';
+    let currentEstimatedPrice = 0;
 
     async function main() {
         try {
-            await liff.init({ liffId: "2010747284-7IXiUA7C" });
+            await liff.init({ liffId: LIFF_ID });
             if (liff.isLoggedIn()) {
-                const profile = await liff.getProfile();
+                const profile = await liff.getProfile(); //Await
                 lineUserId = profile.userId;
                 lineDisplayName = profile.displayName;
 
@@ -128,9 +239,195 @@
             lineUserId = "test_user_id";
             lineDisplayName = "ผู้ใช้งานทดสอบ";
         }
+        calculatePrice(); // คำนวณราคาเริ่มต้น
     }
     main();
 
+    // ฟังก์ชันคำนวณราคางานพิมพ์ (นับจำนวนหน้าจากไฟล์ PDF จริง)
+    async function calculatePrice() {
+        // กัน race condition: ถ้ามีการเรียกซ้ำระหว่างนับหน้า ให้ใช้ผลของครั้งล่าสุดเท่านั้น
+        const token = (calculatePrice._token = (calculatePrice._token || 0) + 1);
+
+        const printMode = document.getElementById("printMode").value;
+        const paperSize = document.getElementById("paperSize").value;
+        const quantity = parseInt(document.getElementById("quantity").value) || 1;
+        const bindingType = document.getElementById("bindingType").value;
+        const priceEl = document.getElementById("totalPriceDisplay");
+
+        // --- โหลดไลบรารีอ่าน PDF (โหลดครั้งเดียว) ---
+        function loadPdfLib() {
+            if (window.PDFLib) return Promise.resolve();
+            if (calculatePrice._libPromise) return calculatePrice._libPromise;
+            calculatePrice._libPromise = new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+                s.onload = resolve;
+                s.onerror = () => { calculatePrice._libPromise = null; reject(new Error("โหลด pdf-lib ไม่สำเร็จ")); };
+                document.head.appendChild(s);
+            });
+            return calculatePrice._libPromise;
+        }
+
+        // --- นับจำนวนหน้าของไฟล์ PDF (มี cache กันนับซ้ำ) ---
+        calculatePrice._cache = calculatePrice._cache || {};
+        async function countPdfPages(file) {
+            const key = `${file.name}_${file.size}_${file.lastModified}`;
+            if (calculatePrice._cache[key]) return calculatePrice._cache[key];
+            try {
+                await loadPdfLib();
+                const buffer = await file.arrayBuffer();
+                const pdfDoc = await PDFLib.PDFDocument.load(buffer, {
+                    ignoreEncryption: true,
+                    updateMetadata: false
+                });
+                const pages = pdfDoc.getPageCount();
+                calculatePrice._cache[key] = pages;
+                return pages;
+            } catch (err) {
+                console.error("นับหน้า PDF ไม่สำเร็จ:", file.name, err);
+                return 1; // ถ้าอ่านไม่ได้ ให้นับเป็น 1 หน้า
+            }
+        }
+
+        // --- เรทราคาต่อหน้า ---
+        let ratePerPage = 1;
+        if (paperSize.includes("A4")) {
+            ratePerPage = (printMode === "สี") ? 5 : 1;
+        } else if (paperSize.includes("A3")) {
+            ratePerPage = (printMode === "สี") ? 25 : 10;
+        }
+
+        // --- ค่าเข้าเล่ม (ต่อ 1 เล่ม/ไฟล์) ---
+        let bindingFee = 0;
+        if (bindingType.includes("แลคซีน")) bindingFee = 15;
+        else if (bindingType.includes("กระดูกงู")) bindingFee = 25;
+        else if (bindingType.includes("สันกาว")) bindingFee = 50;
+        // แม็คมุม / ไม่เข้าเล่ม = 0 บาท
+
+        // --- นับหน้าของแต่ละไฟล์ ---
+        const fileInput = document.getElementById("pdfFile");
+        const files = Array.from(fileInput.files || []);
+        let pageCounts = [];
+
+        if (files.length === 0) {
+            pageCounts = [1]; // ยังไม่เลือกไฟล์ → ประเมินเป็น 1 หน้า
+        } else {
+            priceEl.innerText = "กำลังนับจำนวนหน้า...";
+            for (const f of files) {
+                pageCounts.push(await countPdfPages(f));
+            }
+        }
+
+        // ถ้ามีการเรียกใหม่ระหว่างรอ ให้ทิ้งผลของครั้งนี้
+        if (token !== calculatePrice._token) return;
+
+        // --- รวมราคา: (หน้า × เรท + ค่าเข้าเล่ม) × จำนวนชุด ของทุกไฟล์ ---
+        let total = 0;
+        for (const pages of pageCounts) {
+            total += ((pages * ratePerPage) + bindingFee) * quantity;
+        }
+
+        currentEstimatedPrice = total;
+        renderFileList(); // อัปเดตจำนวนหน้าในรายการไฟล์
+        priceEl.innerText = `${currentEstimatedPrice.toLocaleString()} บาท`;
+    }
+
+    // เก็บไฟล์ที่เลือกสะสมไว้ (เลือกเพิ่มทีละไฟล์/ทีละหลายไฟล์ได้)
+    let selectedFiles = [];
+    document.getElementById("printForm").addEventListener("reset", function() {
+        selectedFiles = [];
+    });
+
+    // แสดงชื่อไฟล์เมื่อผู้ใช้กดเลือกไฟล์ (เลือกเพิ่มได้เรื่อยๆ ไม่ทับของเดิม)
+    function handleFileSelect(input) {
+        const fileNameDisplay = document.getElementById("fileNameDisplay");
+
+        // รวมไฟล์ใหม่เข้ากับไฟล์เดิม โดยข้ามไฟล์ที่ซ้ำกัน
+        const newFiles = Array.from(input.files || []);
+        for (const f of newFiles) {
+            const dup = selectedFiles.some(x => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified);
+            if (!dup) selectedFiles.push(f);
+        }
+        const dt = new DataTransfer();
+        selectedFiles.forEach(f => dt.items.add(f));
+        input.files = dt.files;
+
+        if (input.files && input.files.length > 0) {
+            if (input.files.length === 1) {
+                fileNameDisplay.innerText = input.files[0].name;
+            } else {
+                fileNameDisplay.innerText = `เลือกทั้งหมด ${input.files.length} ไฟล์`;
+            }
+            fileNameDisplay.style.color = "#333";
+        } else {
+            fileNameDisplay.innerText = "ไม่ได้เลือกไฟล์";
+            fileNameDisplay.style.color = "#666";
+        }
+        renderFileList();
+        calculatePrice();
+    }
+
+    // แสดงรายการไฟล์ที่เลือกไว้ (ชื่อไฟล์ ขนาด จำนวนหน้า) ให้ลูกค้าตรวจสอบก่อนส่ง
+    function renderFileList() {
+        const listEl = document.getElementById("fileList");
+        const titleEl = document.getElementById("fileListTitle");
+        listEl.innerHTML = "";
+
+        if (selectedFiles.length === 0) {
+            titleEl.style.display = "none";
+            return;
+        }
+
+        titleEl.style.display = "block";
+        titleEl.innerText = `📂 ไฟล์ที่เลือกไว้ (${selectedFiles.length} ไฟล์)`;
+
+        const cache = (calculatePrice._cache || {});
+        selectedFiles.forEach((f, i) => {
+            const pages = cache[`${f.name}_${f.size}_${f.lastModified}`];
+            const sizeText = f.size >= 1048576
+                ? (f.size / 1048576).toFixed(2) + " MB"
+                : Math.max(1, Math.round(f.size / 1024)) + " KB";
+            const pageText = pages ? `${pages} หน้า` : "กำลังนับหน้า...";
+
+            const item = document.createElement("div");
+            item.className = "file-item";
+
+            const info = document.createElement("div");
+            info.className = "file-item-info";
+
+            const nameEl = document.createElement("div");
+            nameEl.className = "file-item-name";
+            nameEl.textContent = `${i + 1}. ${f.name}`;
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "file-item-meta";
+            metaEl.textContent = `${sizeText} • ${pageText}`;
+
+            info.appendChild(nameEl);
+            info.appendChild(metaEl);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "file-remove-btn";
+            btn.textContent = "ลบ";
+            btn.onclick = () => removeFile(i);
+
+            item.appendChild(info);
+            item.appendChild(btn);
+            listEl.appendChild(item);
+        });
+    }
+
+    // ลบไฟล์ที่เลือกผิดออกจากรายการ
+    function removeFile(index) {
+        selectedFiles.splice(index, 1);
+        const input = document.getElementById("pdfFile");
+        const dt = new DataTransfer();
+        selectedFiles.forEach(f => dt.items.add(f));
+        input.files = dt.files;
+        handleFileSelect(input);
+    }
+//async
     document.getElementById("printForm").addEventListener("submit", async function(e) {
         e.preventDefault();
         
@@ -138,7 +435,6 @@
         const statusDiv = document.getElementById("status");
         
         submitBtn.disabled = true;
-        statusDiv.innerText = "⏳ กำลังอัปโหลดไฟล์เอกสาร...";
         statusDiv.style.color = "#004085";
 
         const phone = document.getElementById("phone").value;
@@ -149,32 +445,38 @@
         const quantity = parseInt(document.getElementById("quantity").value);
         const bindingType = document.getElementById("bindingType").value;
 
-        let fileUrl = '';
-        const file = fileInput.files[0];
+        const files = fileInput.files;
+        let uploadedUrls = [];
         
-        if (file) {
-            // สุ่มสร้างชื่อไฟล์เพื่อป้องกันชื่อซ้ำ
-            const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-            const filePath = `orders/${Date.now()}_${cleanName}`;
+        if (files.length > 0) {
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                statusDiv.innerText = `⏳ กำลังอัปโหลดไฟล์ที่ ${i + 1}/${files.length}...`;
 
-            const { data: storageData, error: storageError } = await supabaseClient
-                .storage
-                .from('print-files')
-                .upload(filePath, file, { upsert: true });
+                const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+                const filePath = `orders/${Date.now()}_${cleanName}`;
 
-            if (storageError) {
-                console.error("Storage Error:", storageError);
-                statusDiv.innerText = "❌ อัปโหลดไฟล์ไม่สำเร็จ: " + storageError.message;
-                statusDiv.style.color = "red";
-                submitBtn.disabled = false;
-                return;
+                const { data: storageData, error: storageError } = await supabaseClient
+                    .storage
+                    .from('print-files')
+                    .upload(filePath, file, { upsert: true });
+
+                if (storageError) {
+                    console.error("Storage Error:", storageError);
+                    statusDiv.innerText = `❌ อัปโหลดไฟล์ ${file.name} ไม่สำเร็จ: ` + storageError.message;
+                    statusDiv.style.color = "red";
+                    submitBtn.disabled = false;
+                    return;
+                }
+
+                const { data: publicUrlData } = supabaseClient.storage.from('print-files').getPublicUrl(filePath);
+                uploadedUrls.push(publicUrlData.publicUrl);
             }
-
-            const { data: publicUrlData } = supabaseClient.storage.from('print-files').getPublicUrl(filePath);
-            fileUrl = publicUrlData.publicUrl;
         }
 
         statusDiv.innerText = "⏳ กำลังบันทึกข้อมูลออเดอร์...";
+
+        const fileUrlString = uploadedUrls.join(',');
 
         const { data, error } = await supabaseClient
             .from('orders')
@@ -183,12 +485,13 @@
                     line_user_id: lineUserId || 'test_user_id', 
                     customer_name: lineDisplayName || 'ผู้ใช้งานทดสอบ', 
                     phone: phone,
-                    file_url: fileUrl,
+                    file_url: fileUrlString,
                     paper_size: paperSize,
                     color_mode: printMode,
                     page_type: pageType,
                     quantity: quantity,
                     binding_type: bindingType,
+                    total_price: currentEstimatedPrice, // บันทึกราคารวมประเมินลงฐานข้อมูล
                     status: 'pending'
                 }
             ]);
@@ -199,10 +502,24 @@
             statusDiv.style.color = "red";
             submitBtn.disabled = false;
         } else {
-            statusDiv.innerText = "✅ ส่งคำสั่งพิมพ์เรียบร้อยแล้ว!";
+            statusDiv.innerText = " ✅ ส่งคำสั่งพิมพ์เรียบร้อยแล้ว!";
             statusDiv.style.color = "green";
-            alert("ส่งคำสั่งพิมพ์สำเร็จ!");
+
+            Swal.fire({
+                title: 'ส่งคำสั่งพิมพ์สำเร็จ!',
+                html: `ราคารวมประเมิน: <b>${currentEstimatedPrice.toLocaleString()} บาท</b><br><small style="color:#666;">(กรุณาชำระเงินที่หน้าร้านเมื่อมารับเอกสาร)</small>`,
+                icon: 'success',
+                confirmButtonText: 'ตกลง',
+                confirmButtonColor: '#00b900'
+            }).then(() => {
+                if (typeof liff !== 'undefined' && liff.closeWindow) {
+                    liff.closeWindow();
+                }
+            });
+
             document.getElementById("printForm").reset();
+            document.getElementById("fileNameDisplay").innerText = "ไม่ได้เลือกไฟล์";
+            calculatePrice();
             submitBtn.disabled = false;
         }
     });

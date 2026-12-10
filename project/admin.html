@@ -174,7 +174,7 @@
           <option value="cancelled">❌ ยกเลิก</option>
         </select></div>
       <div class="field" style="margin:0"><label for="fDate">วันที่สั่ง</label><input type="date" id="fDate"></div>
-      <div class="field" style="margin:0"><label for="fSearch">ค้นหา (ชื่อ / เบอร์โทร)</label><input type="search" id="fSearch" placeholder="พิมพ์เพื่อค้นหา"></div>
+      <div class="field" style="margin:0"><label for="fSearch">ค้นหา (ชื่อ / เบอร์ / เลขออเดอร์)</label><input type="search" id="fSearch" placeholder="พิมพ์เพื่อค้นหา"></div>
     </div>
     <div id="adminOrderList"><div class="empty-msg">⏳ กำลังโหลดรายการสั่งพิมพ์...</div></div>
   </div>
@@ -239,6 +239,16 @@
   const fmtDate = d => d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
   const fmtTime = d => d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
   const isDone = o => ['completed', 'paid'].includes(normStatus(o.status));
+  // ชื่อคอลัมน์ราคาในตาราง orders (ถ้าของคุณชื่ออื่น ให้เพิ่มชื่อลงในลิสต์นี้)
+  const PRICE_FIELDS = ['total_price', 'price', 'total', 'total_amount', 'amount'];
+  function priceText(o) {
+    for (const f of PRICE_FIELDS) {
+      if (o[f] !== null && o[f] !== undefined && o[f] !== '' && !isNaN(Number(o[f]))) {
+        return Number(o[f]).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' บาท';
+      }
+    }
+    return '-';
+  }
 
   /* ================== AUTH (1.1) ================== */
   $('loginBtn').addEventListener('click', doLogin);
@@ -399,6 +409,7 @@
           <div class="info-item">📄 <strong>รูปแบบหน้า:</strong> ${esc(o.page_type || '-')}</div>
           <div class="info-item">📚 <strong>การเข้าเล่ม:</strong> ${esc(o.binding_type || '-')}</div>
           <div class="info-item">🔢 <strong>จำนวนชุด:</strong> ${qty(o)} ชุด</div>
+          <div class="info-item">💰 <strong>ราคา:</strong> ${esc(priceText(o))}</div>
         </div>
         ${o.file_url ? `<div class="pdf-buttons">${pdfLinks(o, true)}</div>` : ''}
         <div class="action-row"><label for="status-${o.id}">อัปเดตสถานะงานพิมพ์:</label>${statusSelect(o)}</div>
@@ -429,6 +440,7 @@
         <div class="info-item">📄 <strong>รูปแบบหน้า:</strong> ${esc(o.page_type || '-')}</div>
         <div class="info-item">📚 <strong>การเข้าเล่ม:</strong> ${esc(o.binding_type || '-')}</div>
         <div class="info-item">🔢 <strong>จำนวนชุด:</strong> ${qty(o)} ชุด</div>
+        <div class="info-item">💰 <strong>ราคา:</strong> ${esc(priceText(o))}</div>
       </div>
       ${o.file_url ? `<div class="pdf-buttons">${pdfLinks(o, true)}</div>` : '<p style="font-size:14px;color:#94a3b8;margin-bottom:12px">ไม่มีไฟล์แนบ</p>'}
       <div class="action-row"><label>สถานะ:</label>${statusSelect(o).replace(`id="status-${o.id}"`, `id="m-status-${o.id}"`)}</div>
